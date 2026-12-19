@@ -3,38 +3,89 @@
 **The British College Nepal (Leeds Beckett University) · Sudan Pudasaini**
 
 ```
-Progress: [██████████████████] Step 3 of 3 (Final Step)
+Progress: [██████░░░░░░░░░░░░] Step 1 of 3 (In Progress)
 ```
 
 ---
 
-## 🚀 Step 3: Provision Live on AWS with Terraform (`plan` → `apply` → `destroy`)
+> [!IMPORTANT]
+> ### 🏷️ Repository Creation & Naming Convention
+> 1. Click **"Use this template"** ➡️ **"Create a new repository"**.
+> 2. **Owner:** **`The-British-College-Nepal`** (or your own GitHub account).
+> 3. **Repository Name:**
+>    ```text
+>    <your-name>-ccd-2026-week10-exercise
+>    ```
+> 4. **Visibility:** **Public** → click **"Create repository"**, then clone:
+>    ```bash
+>    git clone https://github.com/The-British-College-Nepal/<your-name>-ccd-2026-week10-exercise.git
+>    cd <your-name>-ccd-2026-week10-exercise
+>    ```
 
-### 1. Provision the Infrastructure
-Make sure your AWS CLI credentials are configured (`aws configure` or `aws sts get-caller-identity`):
-```bash
-cd terraform
-terraform init
-terraform plan -var="student_name=<your-name>"
-terraform apply -var="student_name=<your-name>"
-```
-Type `yes` when prompted. Copy the `instance_id` and `website_url` printed by Terraform!
+---
 
-### 2. Verify Live Web Server
-Wait ~60 seconds for `user_data.sh` to install Nginx, then open `http://<public_ip>` in your browser (or `curl http://<public_ip>`). You should see **"Provisioned Automatically with Terraform on AWS EC2!"**.
+## 🎯 Lab Overview
+Instead of clicking AWS Console menus manually, in this **IaC (Infrastructure as Code)** lab you will define a **self-bootstrapping AWS EC2 Nginx web server** using **HashiCorp Terraform**, validate it in CI, provision it on AWS with one command, and tear it down cleanly with `terraform destroy`.
 
-### 3. Clean Up in One Command
-```bash
-terraform destroy -var="student_name=<your-name>"
-```
-Type `yes` to destroy the EC2 instance and security group completely. *(Never commit `terraform.tfstate` or `.terraform/`!)*
+---
 
-### 4. Record Evidence & Push
-1. Fill out every `TODO` in [`AWS_DEPLOYMENT.md`](AWS_DEPLOYMENT.md).
-2. Commit and push to `main`:
+## 📝 Step 1: Configure AWS Provider, Ubuntu AMI Data Source & Security Group
+
+1. Run `./start_exercise.sh` (or create branch `feature/step1-terraform-network`).
+2. Open [`terraform/main.tf`](terraform/main.tf) and add:
+   ```hcl
+   provider "aws" {
+     region = var.aws_region
+   }
+
+   data "aws_ami" "ubuntu" {
+     most_recent = true
+     owners      = ["099720109477"] # Canonical
+
+     filter {
+       name   = "name"
+       values = ["ubuntu/images/hvm-ssd/ubuntu-jammy-22.04-amd64-server-*"]
+     }
+   }
+
+   resource "aws_security_group" "web_sg" {
+     name        = "${var.student_name}-ccd-web-sg"
+     description = "Allow SSH and HTTP inbound traffic"
+
+     ingress {
+       from_port   = 22
+       to_port     = 22
+       protocol    = "tcp"
+       cidr_blocks = ["0.0.0.0/0"]
+     }
+
+     ingress {
+       from_port   = 80
+       to_port     = 80
+       protocol    = "tcp"
+       cidr_blocks = ["0.0.0.0/0"]
+     }
+
+     egress {
+       from_port   = 0
+       to_port     = 0
+       protocol    = "-1"
+       cidr_blocks = ["0.0.0.0/0"]
+     }
+   }
+   ```
+3. **Validate locally:**
    ```bash
-   git add AWS_DEPLOYMENT.md
-   git commit -m "docs(step3): record Week 10 Terraform AWS apply/destroy evidence"
+   terraform -chdir=terraform init -backend=false
+   terraform -chdir=terraform validate
+   python3 tests/check_terraform.py --step 1
+   ```
+4. **Commit, Merge to `main` & Push:**
+   ```bash
+   git add terraform/main.tf
+   git commit -m "feat(step1): add AWS provider, Ubuntu AMI lookup, and security group"
+   git checkout main
+   git merge feature/step1-terraform-network
    git push origin main
    ```
-3. Pull `main` when Actions completes!
+5. Pull `main` after GitHub Actions passes to unlock **Step 2**!
